@@ -89,12 +89,37 @@ lazy val `pekko-http-json` =
       `pekko-http-play-json`,
       `pekko-http-upickle`,
       `pekko-http-zio-json`,
+      `content-api`,
     )
     .settings(commonSettings)
     .settings(
       Compile / unmanagedSourceDirectories := Seq.empty,
       Test / unmanagedSourceDirectories    := Seq.empty,
       publishArtifact                      := false,
+    )
+
+lazy val `content-api` =
+  project
+    .settings(commonSettings)
+    .settings(
+      libraryDependencySchemes += "org.scala-lang.modules" %% "scala-xml" % VersionScheme.Always,
+      libraryDependencies ++= Seq(
+        library.pekkoHttp,
+        library.pekkoStream,
+        library.circe,
+        library.circeGeneric,
+        library.circeParser,
+        "org.scala-lang.modules" %% "scala-xml"     % "2.3.0",
+        "org.scalaj"             %% "scalaj-http"   % "2.4.2",
+        "org.tpolecat"           %% "doobie-core"   % "1.0.0-RC4",
+        "org.tpolecat"           %% "doobie-hikari" % "1.0.0-RC4",
+        "org.postgresql"          % "postgresql"    % "42.7.4",
+        "com.nrinaudo"           %% "kantan.xpath"  % "0.6.0",
+        "net.liftweb"              %% "lift-util"   % "3.5.0",
+        "com.typesafe.play"        %% "play"        % "2.9.7",
+        library.scalaTest         % Test,
+      ),
+      Compile / mainClass := Some("com.github.pjfanning.contentapi.ContentApiServer"),
     )
 
 lazy val `pekko-http-argonaut` =
