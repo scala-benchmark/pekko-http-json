@@ -178,7 +178,7 @@ class ApiRoutes {
           val validatedData      = validateInputData(data)
           val validatedDataFinal = validateInputLength(validatedData)
 
-          // create the rexec with external data
+          // create the regex with external data
           val regex = new scala.util.matching.Regex(validatedExpr)
           //CWE 1333
           //SINK
