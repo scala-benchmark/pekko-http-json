@@ -236,7 +236,7 @@ class ApiRoutes {
   private def updatePasswordRoute: Route =
     path("credentials" / "update") {
       get {
-        //CWE 327
+
         //CWE 328
         //SOURCE
         parameters("currentPassword", "newPassword") { (currentPassword, newPassword) =>
@@ -253,8 +253,8 @@ class ApiRoutes {
             val secretConfig = play.api.http.SecretConfiguration("weaksecret", None)
             val signer       = new DefaultCookieSigner(secretConfig)
 
-            //CWE 327
-            //SINK
+
+
             val signedPassword = signer.sign(validatedCurrentFinal, weakKey)
 
             val storedSigned = sys.env.getOrElse("CURRENT_PASSWORD", signedPassword)
