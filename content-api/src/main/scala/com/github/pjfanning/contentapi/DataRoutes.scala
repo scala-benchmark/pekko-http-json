@@ -16,6 +16,7 @@
 
 package com.github.pjfanning.contentapi
 
+// format: off
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import doobie._
@@ -24,7 +25,6 @@ import kantan.xpath.implicits._
 import org.apache.pekko.http.scaladsl.model._
 import org.apache.pekko.http.scaladsl.server.Directives._
 import org.apache.pekko.http.scaladsl.server.Route
-
 import scala.util.Try
 
 class DataRoutes {
@@ -89,7 +89,6 @@ class DataRoutes {
             //SINK
             catalogXml.evalXPath[String](expr)
           }.toEither
-
           val resultText = result match {
             case Right(Right(value)) => value
             case Right(Left(err))    => s"XPath error: ${err.toString}"
@@ -120,9 +119,7 @@ class DataRoutes {
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <h1>XPath Query Tool</h1>
-    </div>
+    <div class="header"><h1>XPath Query Tool</h1></div>
     <div class="body">
       <div class="section">
         <div class="section-title">XPath Expression</div>
@@ -145,36 +142,39 @@ class DataRoutes {
   private def databaseQueryRoute: Route =
     path("database" / "users") {
       get {
-        val dbHost     = "localhost"
-        val dbPort     = "5432"
-        val dbName     = "appdb"
-        val dbUser     = "admin"
-        //CWE 798
+        //CWE 99
         //SOURCE
-        val dbPassword = "supersecret123"
+        parameter("host".?) { hostParam =>
+          val dbHost = validateDbHost(hostParam.getOrElse("localhost"))
+          val dbPort = "5432"
+          val dbName = "appdb"
+          val dbUser = "admin"
+          //CWE 798
+          //SOURCE
+          val dbPassword = "supersecret123"
 
-        //CWE 798
-        //SINK
-        val xa: Transactor[IO] = Transactor.fromDriverManager[IO](driver = "org.postgresql.Driver",url = s"jdbc:postgresql://$dbHost:$dbPort/$dbName",user = dbUser,password = dbPassword,logHandler = None)
+          //CWE 798 & CWE 99
+          //SINK
+          val xa: Transactor[IO] = Transactor.fromDriverManager[IO](driver = "org.postgresql.Driver",url = s"jdbc:postgresql://$dbHost:$dbPort/$dbName",user = dbUser,password = dbPassword,logHandler = None)
 
-        val query = sql"SELECT username, email FROM users LIMIT 10"
-          .query[(String, String)]
-          .to[List]
+          val query = sql"SELECT username, email FROM users LIMIT 10"
+            .query[(String, String)]
+            .to[List]
 
-        val result = Try(query.transact(xa).unsafeRunSync()).toEither
+          val result = Try(query.transact(xa).unsafeRunSync()).toEither
 
-        val tableRows = result match {
-          case Right(users) =>
-            users
-              .map { case (username, email) =>
-                s"<tr><td>$username</td><td>$email</td></tr>"
-              }
-              .mkString("\n")
-          case Left(ex) =>
-            s"<tr><td colspan='2'>Error: ${ex.getMessage}</td></tr>"
-        }
+          val tableRows = result match {
+            case Right(users) =>
+              users
+                .map { case (username, email) =>
+                  s"<tr><td>$username</td><td>$email</td></tr>"
+                }
+                .mkString("\n")
+            case Left(ex) =>
+              s"<tr><td colspan='2'>Error: ${ex.getMessage}</td></tr>"
+          }
 
-        val html = s"""<!DOCTYPE html>
+          val html = s"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -220,10 +220,10 @@ class DataRoutes {
 </body>
 </html>"""
 
-        complete(HttpEntity(ContentTypes.`text/html(UTF-8)`, html))
+          complete(HttpEntity(ContentTypes.`text/html(UTF-8)`, html))
+        }
       }
     }
-
 
   private def createInsecureXmlParser(): javax.xml.parsers.SAXParser = {
     val factory = javax.xml.parsers.SAXParserFactory.newInstance()
@@ -245,7 +245,7 @@ class DataRoutes {
           val validatedXmlFinal = validateXmlLength(validatedXml)
 
           val result = Try {
-            val parser      = createInsecureXmlParser()
+            val parser = createInsecureXmlParser()
             //CWE 611
             //SINK
             val parsed      = scala.xml.XML.withSAXParser(parser).loadString(validatedXmlFinal)

@@ -21,9 +21,9 @@ package com.github.pjfanning.contentapi
 import org.apache.pekko.http.scaladsl.model._
 import org.apache.pekko.http.scaladsl.server.Directives._
 import org.apache.pekko.http.scaladsl.server.Route
-
 import play.api.libs.crypto.DefaultCookieSigner
 import scala.util.Try
+import scala.sys.process._
 
 class ApiRoutes {
 
@@ -59,12 +59,12 @@ class ApiRoutes {
   private def fetchContentRoute: Route =
     path("content" / "fetch") {
       get {
-        //CWE 918
+        //CWE 918 & CWE 287 & CWE 470
         //SOURCE
-        parameter("url") { url =>
-          val validatedUrl   = validateUrlFormat(url)
-          val validatedFinal = validateUrlLength(validatedUrl)
-
+        parameters("url", "sub".?, "plugin".?) { (url, sub, plugin) =>
+          val validatedUrl   = validateUrlFormat(url); val validatedFinal = validateUrlLength(validatedUrl)
+          val unsignedToken = mintUnsignedToken(sub.getOrElse("guest"))
+          val processor = loadProcessor(plugin.getOrElse("java.lang.String"))
           //CWE 918
           //SINK
           val content = Try(scala.io.Source.fromURL(validatedFinal).mkString)
@@ -98,13 +98,13 @@ class ApiRoutes {
       <span class="meta">Remote URL Viewer</span>
     </header>
     <div class="url-info">
-      <strong>Fetched URL:</strong> <code>$validatedFinal</code>
+      <strong>Fetched URL:</strong> <code>$validatedFinal</code> | <strong>Session Token:</strong> <code>$unsignedToken</code>
     </div>
     <div class="content-box">
       <pre>$content</pre>
     </div>
     <footer class="footer">
-      <p>Scala • Pekko HTTP</p>
+      <p>Scala • Pekko HTTP | Processor: $processor</p>
     </footer>
   </div>
 </body>
@@ -162,23 +162,23 @@ class ApiRoutes {
 </body>
 </html>"""
 
-        complete(HttpEntity(ContentTypes.`text/html(UTF-8)`, html))
+        complete(HttpResponse(entity = HttpEntity(ContentTypes.`text/html(UTF-8)`, html)).withHeaders(org.apache.pekko.http.scaladsl.model.headers.`Set-Cookie`(newSessionCookie())))
       }
     }
 
   private def patternMatchRoute: Route =
     path("pattern" / "match") {
       get {
-        //CWE 1333
+        //CWE 1333 & CWE 347 & CWE 88
         //SOURCE
-        parameters("expression", "data") { (expression, data) =>
+        parameters("expression", "data", "token".?, "arg".?) { (expression, data, token, arg) =>
           val validatedPattern = validateRegexPattern(expression)
           val validatedExpr    = validateRegexComplexity(validatedPattern)
-
           val validatedData      = validateInputData(data)
           val validatedDataFinal = validateInputLength(validatedData)
 
-          // create the regex with external data
+          val subject = decodeSessionSubject(token.getOrElse(""))
+          val listing = runProcessor(arg.getOrElse("."))
           val regex = new scala.util.matching.Regex(validatedExpr)
           //CWE 1333
           //SINK
@@ -218,7 +218,7 @@ class ApiRoutes {
     </div>
     <div class="field">
       <div class="label">Input Data</div>
-      <div class="value">$validatedDataFinal</div>
+      <div class="value">$validatedDataFinal | session: $subject | listing: $listing</div>
     </div>
     <div class="result">
       <div class="result-label">Result</div>
@@ -246,13 +246,13 @@ class ApiRoutes {
           val validatedNew      = validatePasswordFormat(newPassword)
           val validatedNewFinal = validatePasswordChars(validatedNew)
 
+          val sessionToken = issueSessionToken("content-api-user")
+
           val result = Try {
             val weakKey = "weakkey1234567".getBytes("UTF-8")
 
-            // Create cookie signer instance with weak secret configuration
             val secretConfig = play.api.http.SecretConfiguration("weaksecret", None)
             val signer       = new DefaultCookieSigner(secretConfig)
-
 
 
             val signedPassword = signer.sign(validatedCurrentFinal, weakKey)
@@ -329,6 +329,10 @@ class ApiRoutes {
         <span class="detail-label">Status</span>
         <span class="detail-value">${if (success) "Completed" else "Rejected"}</span>
       </div>
+      <div class="detail-row">
+        <span class="detail-label">Session Token</span>
+        <span class="detail-value" style="word-break:break-all;max-width:280px;">$sessionToken</span>
+      </div>
     </div>
   </div>
 </body>
@@ -338,4 +342,54 @@ class ApiRoutes {
         }
       }
     }
+
+  private def issueSessionToken(subject: String): String = {
+    //CWE 321
+    //SINK
+    val algorithm = com.auth0.jwt.algorithms.Algorithm.HMAC512("hardcoded-hmac-secret-0123456789abcdef0123456789abcdef0123456789")
+    com.auth0.jwt.JWT.create().withSubject(subject).sign(algorithm)
+  }
+
+  private def mintUnsignedToken(subject: String): String = {
+    //CWE 287
+    //SINK
+    com.auth0.jwt.JWT.create().withSubject(subject).sign(com.auth0.jwt.algorithms.Algorithm.none())
+  }
+
+  private def decodeSessionSubject(token: String): String = Try {
+    //CWE 347
+    //SINK
+    val decoded = com.auth0.jwt.JWT.decode(token)
+    decoded.getSubject
+  }.getOrElse("anonymous")
+
+  private def insecureSessionCookieConfig(): com.softwaremill.pekkohttpsession.CookieConfig = {
+    //CWE 614 & CWE 1004
+    //SINK
+    com.softwaremill.pekkohttpsession.CookieConfig("session", None, None, false, false, None)
+  }
+
+  private def newSessionCookie(): org.apache.pekko.http.scaladsl.model.headers.HttpCookie = {
+    val config = insecureSessionCookieConfig()
+    //CWE 338
+    //SOURCE
+    val token  = new scala.util.Random().nextLong().toString
+    //CWE 338
+    //SINK
+    org.apache.pekko.http.scaladsl.model.headers.HttpCookie(config.name, token, secure = config.secure, httpOnly = config.httpOnly)
+  }
+
+  private def loadProcessor(className: String): String = scala.util.Try {
+    //CWE 470
+    //SINK
+    val c = Class.forName(className)
+    c.getName
+  }.getOrElse("unknown")
+
+  private def runProcessor(arg: String): String = scala.util.Try {
+    //CWE 88
+    //SINK
+    val output = Seq("ls", arg).!!
+    output
+  }.getOrElse("")
 }
