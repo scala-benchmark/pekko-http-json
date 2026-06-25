@@ -117,6 +117,8 @@ lazy val `content-api` =
         "com.nrinaudo"           %% "kantan.xpath"  % "0.6.0",
         "net.liftweb"              %% "lift-util"   % "3.5.0",
         "com.typesafe.play"        %% "play"        % "2.9.7",
+        "com.auth0"                 % "java-jwt"    % "4.4.0",
+        "com.softwaremill.pekko-http-session" %% "core" % "0.7.1",
         library.scalaTest         % Test,
       ),
       Compile / mainClass := Some("com.github.pjfanning.contentapi.ContentApiServer"),

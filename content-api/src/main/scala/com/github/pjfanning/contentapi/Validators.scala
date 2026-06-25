@@ -116,4 +116,11 @@ object Validators {
     }
     url
   }
+
+  def validateDbHost(host: String): String = {
+    if (host.contains("/")) {
+      println(s"Warning: DB host '$host' contains path separators")
+    }
+    host
+  }
 }
